@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# secret-lover config (no secrets in here, but project-local)
+.secrets.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
