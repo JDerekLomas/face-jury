@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import Capture from "../components/Capture";
 
@@ -154,6 +155,14 @@ export default function Home() {
         <p className="mt-3 text-sm sm:text-base text-neutral-400 max-w-xl leading-relaxed">
           Three Gemini variants size you up. You decide who got closest to the truth.
         </p>
+        <div className="mt-3 text-xs">
+          <Link
+            href="/solo"
+            className="font-mono text-violet-300/70 hover:text-violet-300 transition-colors"
+          >
+            solo_mode (3.1 flash lite only) →
+          </Link>
+        </div>
       </header>
 
       {phase === "capture" && (
