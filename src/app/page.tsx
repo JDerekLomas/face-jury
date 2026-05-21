@@ -5,16 +5,36 @@ import Capture from "../components/Capture";
 
 type ModelKey = "g31lite" | "g3flash" | "g25flash";
 
+type Facets = {
+  skin: string;
+  eyes: string;
+  forehead: string;
+  midface: string;
+  hair: string;
+  other: string;
+};
+
 type ModelResult = {
   model: ModelKey;
   label: string;
   age: number | null;
+  ageRange: [number, number] | null;
   description: string;
   confidence: string | null;
+  facets: Facets | null;
   raw: string;
   latencyMs: number;
   error?: string;
 };
+
+const FACET_ORDER: Array<[keyof Facets, string]> = [
+  ["skin", "SKIN"],
+  ["eyes", "EYES"],
+  ["forehead", "FOREHEAD"],
+  ["midface", "MIDFACE"],
+  ["hair", "HAIR"],
+  ["other", "OTHER"],
+];
 
 type EvaluateResponse = {
   submissionId: string | null;
@@ -59,6 +79,7 @@ export default function Home() {
     g25flash: 0,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [expanded, setExpanded] = useState<Partial<Record<ModelKey, boolean>>>({});
 
   async function handleCapture(dataUrl: string) {
     setImageDataUrl(dataUrl);
@@ -211,9 +232,43 @@ export default function Home() {
                           </span>
                         )}
                       </div>
+                      {r.ageRange && (
+                        <div className="font-mono text-[10px] text-neutral-500 -mt-2">
+                          range: {r.ageRange[0]}–{r.ageRange[1]}
+                        </div>
+                      )}
                       <p className="text-sm text-neutral-200 leading-relaxed">
                         {r.description || "(no description)"}
                       </p>
+
+                      {r.facets && (
+                        <details
+                          className="group"
+                          open={!!expanded[key]}
+                          onToggle={(e) =>
+                            setExpanded((p) => ({ ...p, [key]: (e.target as HTMLDetailsElement).open }))
+                          }
+                        >
+                          <summary
+                            className={`cursor-pointer font-mono text-[10px] uppercase tracking-[0.15em] ${theme.accent} hover:opacity-80 select-none list-none flex items-center gap-1.5`}
+                          >
+                            <span className="inline-block transition-transform group-open:rotate-90">▸</span>
+                            {expanded[key] ? "hide_analysis" : "show_analysis"}
+                          </summary>
+                          <dl className="mt-3 grid gap-1.5 font-mono text-[11px] leading-snug">
+                            {FACET_ORDER.map(([k, label]) => {
+                              const v = r.facets?.[k];
+                              if (!v) return null;
+                              return (
+                                <div key={k} className="flex gap-2">
+                                  <dt className={`shrink-0 w-16 ${theme.accent} opacity-80`}>{label}</dt>
+                                  <dd className="text-neutral-300">{v}</dd>
+                                </div>
+                              );
+                            })}
+                          </dl>
+                        </details>
+                      )}
                     </>
                   )}
 

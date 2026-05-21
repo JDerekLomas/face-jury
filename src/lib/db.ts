@@ -29,8 +29,11 @@ function modelColumns(r: ModelResult): Record<string, unknown> {
   const k = r.model;
   return {
     [`${k}_age`]: r.age,
+    [`${k}_age_min`]: r.ageRange ? r.ageRange[0] : null,
+    [`${k}_age_max`]: r.ageRange ? r.ageRange[1] : null,
     [`${k}_description`]: r.description,
     [`${k}_confidence`]: r.confidence,
+    [`${k}_facets`]: r.facets,
     [`${k}_latency_ms`]: r.latencyMs,
     [`${k}_error`]: r.error ?? null,
   };
