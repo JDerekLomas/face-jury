@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordRating } from "../../../lib/db";
+import { MODEL_KEYS, type ModelKey } from "../../../lib/models";
 
 export const runtime = "nodejs";
 
@@ -8,9 +9,7 @@ export async function POST(request: NextRequest) {
     submissionId?: string;
     realAge?: number | null;
     comment?: string | null;
-    ratingClaude?: number | null;
-    ratingOpenAI?: number | null;
-    ratingGemini?: number | null;
+    ratings?: Partial<Record<string, number | null>>;
   };
 
   if (!body.submissionId || typeof body.submissionId !== "string") {
@@ -33,14 +32,17 @@ export async function POST(request: NextRequest) {
 
   const comment = typeof body.comment === "string" ? body.comment.slice(0, 1000).trim() || null : null;
 
+  const ratings: Partial<Record<ModelKey, number | null>> = {};
+  for (const k of MODEL_KEYS) {
+    ratings[k] = clampRating(body.ratings?.[k]);
+  }
+
   try {
     await recordRating({
       submissionId: body.submissionId,
       realAge: clampAge(body.realAge),
       comment,
-      ratingClaude: clampRating(body.ratingClaude),
-      ratingOpenAI: clampRating(body.ratingOpenAI),
-      ratingGemini: clampRating(body.ratingGemini),
+      ratings,
     });
   } catch (err) {
     console.error("Rating insert failed:", err);

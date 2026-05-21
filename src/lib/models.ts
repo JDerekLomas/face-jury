@@ -1,8 +1,14 @@
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 
-export type ModelKey = "claude" | "openai" | "gemini";
+export type ModelKey = "g31lite" | "g3flash" | "g25flash";
+
+export const MODEL_KEYS: ModelKey[] = ["g31lite", "g3flash", "g25flash"];
+
+export const MODEL_META: Record<ModelKey, { label: string; geminiId: string }> = {
+  g31lite: { label: "Gemini 3.1 Flash Lite", geminiId: "gemini-3.1-flash-lite" },
+  g3flash: { label: "Gemini 3 Flash", geminiId: "gemini-3-flash-preview" },
+  g25flash: { label: "Gemini 2.5 Flash", geminiId: "gemini-2.5-flash" },
+};
 
 export type ModelResult = {
   model: ModelKey;
@@ -50,86 +56,17 @@ function extractJson(text: string): { age: number | null; description: string; c
   }
 }
 
-export async function evalClaude(imageBase64: string, mediaType: "image/jpeg" | "image/png"): Promise<ModelResult> {
-  const t0 = Date.now();
-  try {
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const response = await client.messages.create({
-      model: "claude-opus-4-7",
-      max_tokens: 600,
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
-            { type: "text", text: "Evaluate this person. Return JSON only." },
-          ],
-        },
-      ],
-    });
-    const text = response.content
-      .filter((b) => b.type === "text")
-      .map((b) => (b as { type: "text"; text: string }).text)
-      .join("\n");
-    const parsed = extractJson(text);
-    return { model: "claude", label: "Claude Opus 4.7", ...parsed, raw: text, latencyMs: Date.now() - t0 };
-  } catch (err) {
-    return {
-      model: "claude",
-      label: "Claude Opus 4.7",
-      age: null,
-      description: "",
-      confidence: null,
-      raw: "",
-      latencyMs: Date.now() - t0,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-export async function evalOpenAI(imageDataUrl: string): Promise<ModelResult> {
-  const t0 = Date.now();
-  try {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const response = await client.chat.completions.create({
-      model: "gpt-4o",
-      max_tokens: 600,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Evaluate this person. Return JSON only." },
-            { type: "image_url", image_url: { url: imageDataUrl } },
-          ],
-        },
-      ],
-    });
-    const text = response.choices[0]?.message?.content ?? "";
-    const parsed = extractJson(text);
-    return { model: "openai", label: "GPT-4o", ...parsed, raw: text, latencyMs: Date.now() - t0 };
-  } catch (err) {
-    return {
-      model: "openai",
-      label: "GPT-4o",
-      age: null,
-      description: "",
-      confidence: null,
-      raw: "",
-      latencyMs: Date.now() - t0,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-export async function evalGemini(imageBase64: string, mediaType: "image/jpeg" | "image/png"): Promise<ModelResult> {
+export async function evalGemini(
+  key: ModelKey,
+  imageBase64: string,
+  mediaType: "image/jpeg" | "image/png",
+): Promise<ModelResult> {
+  const meta = MODEL_META[key];
   const t0 = Date.now();
   try {
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const response = await client.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: meta.geminiId,
       contents: [
         {
           role: "user",
@@ -139,17 +76,15 @@ export async function evalGemini(imageBase64: string, mediaType: "image/jpeg" | 
           ],
         },
       ],
-      config: {
-        responseMimeType: "application/json",
-      },
+      config: { responseMimeType: "application/json" },
     });
     const text = response.text ?? "";
     const parsed = extractJson(text);
-    return { model: "gemini", label: "Gemini 2.5 Flash", ...parsed, raw: text, latencyMs: Date.now() - t0 };
+    return { model: key, label: meta.label, ...parsed, raw: text, latencyMs: Date.now() - t0 };
   } catch (err) {
     return {
-      model: "gemini",
-      label: "Gemini 2.5 Flash",
+      model: key,
+      label: meta.label,
       age: null,
       description: "",
       confidence: null,

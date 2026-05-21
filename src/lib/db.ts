@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
-import type { ModelResult } from "./models";
+import type { ModelKey, ModelResult } from "./models";
+import { MODEL_KEYS } from "./models";
 
 export function isDbConfigured(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -21,39 +22,32 @@ function client(): SupabaseClient {
 export type CreateSubmissionInput = {
   mediaType: string;
   sizeBytes: number;
-  claude: ModelResult;
-  openai: ModelResult;
-  gemini: ModelResult;
+  results: Record<ModelKey, ModelResult>;
 };
+
+function modelColumns(r: ModelResult): Record<string, unknown> {
+  const k = r.model;
+  return {
+    [`${k}_age`]: r.age,
+    [`${k}_description`]: r.description,
+    [`${k}_confidence`]: r.confidence,
+    [`${k}_latency_ms`]: r.latencyMs,
+    [`${k}_error`]: r.error ?? null,
+  };
+}
 
 export async function createSubmission(input: CreateSubmissionInput): Promise<string | null> {
   if (!isDbConfigured()) return null;
   const id = randomUUID();
-  const { claude, openai, gemini } = input;
 
-  const { error } = await client()
-    .from("face_jury_submissions")
-    .insert({
-      id,
-      media_type: input.mediaType,
-      size_bytes: input.sizeBytes,
-      claude_age: claude.age,
-      claude_description: claude.description,
-      claude_confidence: claude.confidence,
-      claude_latency_ms: claude.latencyMs,
-      claude_error: claude.error ?? null,
-      openai_age: openai.age,
-      openai_description: openai.description,
-      openai_confidence: openai.confidence,
-      openai_latency_ms: openai.latencyMs,
-      openai_error: openai.error ?? null,
-      gemini_age: gemini.age,
-      gemini_description: gemini.description,
-      gemini_confidence: gemini.confidence,
-      gemini_latency_ms: gemini.latencyMs,
-      gemini_error: gemini.error ?? null,
-    });
+  const row: Record<string, unknown> = {
+    id,
+    media_type: input.mediaType,
+    size_bytes: input.sizeBytes,
+  };
+  for (const k of MODEL_KEYS) Object.assign(row, modelColumns(input.results[k]));
 
+  const { error } = await client().from("face_jury_submissions").insert(row);
   if (error) throw error;
   return id;
 }
@@ -62,24 +56,24 @@ export type RateInput = {
   submissionId: string;
   realAge: number | null;
   comment: string | null;
-  ratingClaude: number | null;
-  ratingOpenAI: number | null;
-  ratingGemini: number | null;
+  ratings: Partial<Record<ModelKey, number | null>>;
 };
 
 export async function recordRating(input: RateInput): Promise<void> {
   if (!isDbConfigured()) return;
 
+  const update: Record<string, unknown> = {
+    rated_at: new Date().toISOString(),
+    real_age: input.realAge,
+    comment: input.comment,
+  };
+  for (const k of MODEL_KEYS) {
+    update[`rating_${k}`] = input.ratings[k] ?? null;
+  }
+
   const { error } = await client()
     .from("face_jury_submissions")
-    .update({
-      rated_at: new Date().toISOString(),
-      real_age: input.realAge,
-      comment: input.comment,
-      rating_claude: input.ratingClaude,
-      rating_openai: input.ratingOpenAI,
-      rating_gemini: input.ratingGemini,
-    })
+    .update(update)
     .eq("id", input.submissionId);
 
   if (error) throw error;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Capture from "../components/Capture";
 
-type ModelKey = "claude" | "openai" | "gemini";
+type ModelKey = "g31lite" | "g3flash" | "g25flash";
 
 type ModelResult = {
   model: ModelKey;
@@ -23,20 +23,20 @@ type EvaluateResponse = {
 
 type Phase = "capture" | "evaluating" | "results" | "thanks";
 
-const MODEL_ORDER: ModelKey[] = ["claude", "openai", "gemini"];
+const MODEL_ORDER: ModelKey[] = ["g31lite", "g3flash", "g25flash"];
 
 const MODEL_THEME: Record<ModelKey, { ring: string; bg: string; tag: string }> = {
-  claude: {
-    ring: "ring-amber-400/40",
-    bg: "bg-gradient-to-br from-amber-500/10 to-orange-500/5",
-    tag: "text-amber-300",
+  g31lite: {
+    ring: "ring-violet-400/40",
+    bg: "bg-gradient-to-br from-violet-500/10 to-fuchsia-500/5",
+    tag: "text-violet-300",
   },
-  openai: {
+  g3flash: {
     ring: "ring-emerald-400/40",
     bg: "bg-gradient-to-br from-emerald-500/10 to-teal-500/5",
     tag: "text-emerald-300",
   },
-  gemini: {
+  g25flash: {
     ring: "ring-sky-400/40",
     bg: "bg-gradient-to-br from-sky-500/10 to-indigo-500/5",
     tag: "text-sky-300",
@@ -51,9 +51,9 @@ export default function Home() {
   const [realAge, setRealAge] = useState<string>("");
   const [comment, setComment] = useState<string>("");
   const [ratings, setRatings] = useState<Record<ModelKey, number>>({
-    claude: 0,
-    openai: 0,
-    gemini: 0,
+    g31lite: 0,
+    g3flash: 0,
+    g25flash: 0,
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -91,9 +91,11 @@ export default function Home() {
           submissionId: evalData.submissionId,
           realAge: realAge.trim() === "" ? null : Number(realAge),
           comment: comment.trim() || null,
-          ratingClaude: ratings.claude || null,
-          ratingOpenAI: ratings.openai || null,
-          ratingGemini: ratings.gemini || null,
+          ratings: {
+            g31lite: ratings.g31lite || null,
+            g3flash: ratings.g3flash || null,
+            g25flash: ratings.g25flash || null,
+          },
         }),
       });
       setPhase("thanks");
@@ -111,7 +113,7 @@ export default function Home() {
     setEvalError(null);
     setRealAge("");
     setComment("");
-    setRatings({ claude: 0, openai: 0, gemini: 0 });
+    setRatings({ g31lite: 0, g3flash: 0, g25flash: 0 });
   }
 
   return (
@@ -121,7 +123,7 @@ export default function Home() {
           Face <span className="text-emerald-400">Jury</span>
         </h1>
         <p className="text-neutral-400 mt-2 text-sm sm:text-base">
-          Claude, GPT-4o & Gemini all guess your age. You judge them back.
+          Three Gemini variants guess your age. You judge them back.
         </p>
       </header>
 

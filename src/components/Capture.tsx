@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type FaceApiModule = typeof import("face-api.js");
 
 const MODELS_URI = "https://justadudewhohacks.github.io/face-api.js/models";
-const STABLE_MS = 1500;
-const MIN_FACE_SIZE = 90;
+const STABLE_MS = 700;
+const MIN_FACE_SIZE = 60;
 const TARGET_WIDTH = 720;
+const DETECTOR_INPUT_SIZE = 224;
 
 type Status =
   | "idle"
@@ -115,7 +116,7 @@ export default function Capture({ onCapture, disabled }: Props) {
 
       const detection = await faceApi.detectSingleFace(
         video,
-        new faceApi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }),
+        new faceApi.TinyFaceDetectorOptions({ inputSize: DETECTOR_INPUT_SIZE, scoreThreshold: 0.4 }),
       );
 
       const vw = video.videoWidth;
