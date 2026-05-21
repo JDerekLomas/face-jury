@@ -2,6 +2,14 @@ import { sql } from "@vercel/postgres";
 import { randomUUID } from "crypto";
 import type { ModelResult } from "./models";
 
+export function isDbConfigured(): boolean {
+  return Boolean(
+    process.env.POSTGRES_URL ||
+      process.env.POSTGRES_PRISMA_URL ||
+      process.env.DATABASE_URL,
+  );
+}
+
 let schemaInitialized: Promise<void> | null = null;
 
 async function ensureSchema(): Promise<void> {
@@ -49,7 +57,8 @@ export type CreateSubmissionInput = {
   gemini: ModelResult;
 };
 
-export async function createSubmission(input: CreateSubmissionInput): Promise<string> {
+export async function createSubmission(input: CreateSubmissionInput): Promise<string | null> {
+  if (!isDbConfigured()) return null;
   await ensureSchema();
   const id = randomUUID();
   const { claude, openai, gemini } = input;
@@ -79,6 +88,7 @@ export type RateInput = {
 };
 
 export async function recordRating(input: RateInput): Promise<void> {
+  if (!isDbConfigured()) return;
   await ensureSchema();
   await sql`
     UPDATE submissions
