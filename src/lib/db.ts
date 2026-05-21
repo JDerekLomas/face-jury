@@ -1,52 +1,21 @@
-import { sql } from "@vercel/postgres";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import type { ModelResult } from "./models";
 
 export function isDbConfigured(): boolean {
-  return Boolean(
-    process.env.POSTGRES_URL ||
-      process.env.POSTGRES_PRISMA_URL ||
-      process.env.DATABASE_URL,
-  );
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-let schemaInitialized: Promise<void> | null = null;
-
-async function ensureSchema(): Promise<void> {
-  if (!schemaInitialized) {
-    schemaInitialized = (async () => {
-      await sql`
-        CREATE TABLE IF NOT EXISTS submissions (
-          id UUID PRIMARY KEY,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          media_type TEXT NOT NULL,
-          size_bytes INTEGER NOT NULL,
-          claude_age INTEGER,
-          claude_description TEXT,
-          claude_confidence TEXT,
-          claude_latency_ms INTEGER,
-          claude_error TEXT,
-          openai_age INTEGER,
-          openai_description TEXT,
-          openai_confidence TEXT,
-          openai_latency_ms INTEGER,
-          openai_error TEXT,
-          gemini_age INTEGER,
-          gemini_description TEXT,
-          gemini_confidence TEXT,
-          gemini_latency_ms INTEGER,
-          gemini_error TEXT,
-          rated_at TIMESTAMPTZ,
-          real_age INTEGER,
-          comment TEXT,
-          rating_claude SMALLINT,
-          rating_openai SMALLINT,
-          rating_gemini SMALLINT
-        )
-      `;
-    })();
+let cachedClient: SupabaseClient | null = null;
+function client(): SupabaseClient {
+  if (!cachedClient) {
+    cachedClient = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
   }
-  return schemaInitialized;
+  return cachedClient;
 }
 
 export type CreateSubmissionInput = {
@@ -59,22 +28,33 @@ export type CreateSubmissionInput = {
 
 export async function createSubmission(input: CreateSubmissionInput): Promise<string | null> {
   if (!isDbConfigured()) return null;
-  await ensureSchema();
   const id = randomUUID();
   const { claude, openai, gemini } = input;
-  await sql`
-    INSERT INTO submissions (
-      id, media_type, size_bytes,
-      claude_age, claude_description, claude_confidence, claude_latency_ms, claude_error,
-      openai_age, openai_description, openai_confidence, openai_latency_ms, openai_error,
-      gemini_age, gemini_description, gemini_confidence, gemini_latency_ms, gemini_error
-    ) VALUES (
-      ${id}, ${input.mediaType}, ${input.sizeBytes},
-      ${claude.age}, ${claude.description}, ${claude.confidence}, ${claude.latencyMs}, ${claude.error ?? null},
-      ${openai.age}, ${openai.description}, ${openai.confidence}, ${openai.latencyMs}, ${openai.error ?? null},
-      ${gemini.age}, ${gemini.description}, ${gemini.confidence}, ${gemini.latencyMs}, ${gemini.error ?? null}
-    )
-  `;
+
+  const { error } = await client()
+    .from("face_jury_submissions")
+    .insert({
+      id,
+      media_type: input.mediaType,
+      size_bytes: input.sizeBytes,
+      claude_age: claude.age,
+      claude_description: claude.description,
+      claude_confidence: claude.confidence,
+      claude_latency_ms: claude.latencyMs,
+      claude_error: claude.error ?? null,
+      openai_age: openai.age,
+      openai_description: openai.description,
+      openai_confidence: openai.confidence,
+      openai_latency_ms: openai.latencyMs,
+      openai_error: openai.error ?? null,
+      gemini_age: gemini.age,
+      gemini_description: gemini.description,
+      gemini_confidence: gemini.confidence,
+      gemini_latency_ms: gemini.latencyMs,
+      gemini_error: gemini.error ?? null,
+    });
+
+  if (error) throw error;
   return id;
 }
 
@@ -89,16 +69,18 @@ export type RateInput = {
 
 export async function recordRating(input: RateInput): Promise<void> {
   if (!isDbConfigured()) return;
-  await ensureSchema();
-  await sql`
-    UPDATE submissions
-    SET
-      rated_at = NOW(),
-      real_age = ${input.realAge},
-      comment = ${input.comment},
-      rating_claude = ${input.ratingClaude},
-      rating_openai = ${input.ratingOpenAI},
-      rating_gemini = ${input.ratingGemini}
-    WHERE id = ${input.submissionId}
-  `;
+
+  const { error } = await client()
+    .from("face_jury_submissions")
+    .update({
+      rated_at: new Date().toISOString(),
+      real_age: input.realAge,
+      comment: input.comment,
+      rating_claude: input.ratingClaude,
+      rating_openai: input.ratingOpenAI,
+      rating_gemini: input.ratingGemini,
+    })
+    .eq("id", input.submissionId);
+
+  if (error) throw error;
 }

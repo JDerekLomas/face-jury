@@ -18,7 +18,7 @@ type ModelResult = {
 
 type EvaluateResponse = {
   submissionId: string | null;
-  results: { claude: ModelResult; openai: ModelResult; gemini: ModelResult };
+  results: Partial<Record<ModelKey, ModelResult>>;
 };
 
 type Phase = "capture" | "evaluating" | "results" | "thanks";
@@ -160,9 +160,10 @@ export default function Home() {
             />
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className={`grid gap-4 ${Object.keys(evalData.results).length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {MODEL_ORDER.map((key) => {
               const r = evalData.results[key];
+              if (!r) return null;
               const theme = MODEL_THEME[key];
               return (
                 <div
