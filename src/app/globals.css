@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: #07090a;
+  --color-foreground: #e8eae8;
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html, body {
+  background: #07090a;
+  color: #e8eae8;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* CRT scanlines — very subtle, doesn't fight text */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.18) 3px,
+    rgba(0, 0, 0, 0.18) 3.5px
+  );
+  mix-blend-mode: multiply;
+  opacity: 0.45;
+}
+
+/* Film grain — animated, subtle */
+body::after {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 101;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.06;
+  animation: grain 1.2s steps(6) infinite;
+  mix-blend-mode: overlay;
+}
+
+@keyframes grain {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-3%, 2%); }
+  40%  { transform: translate(2%, -3%); }
+  60%  { transform: translate(-2%, -2%); }
+  80%  { transform: translate(3%, 1%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* Glitch text — only on the wordmark */
+.glitch {
+  position: relative;
+  display: inline-block;
+  color: #f0fff5;
+}
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.glitch::before {
+  color: #00f0ff;
+  transform: translate(-1.5px, 0);
+  mix-blend-mode: screen;
+  clip-path: inset(0 0 60% 0);
+  animation: glitchTop 4.8s steps(1) infinite;
+}
+.glitch::after {
+  color: #ff2bd6;
+  transform: translate(1.5px, 0);
+  mix-blend-mode: screen;
+  clip-path: inset(60% 0 0 0);
+  animation: glitchBot 4.8s steps(1) infinite;
+}
+@keyframes glitchTop {
+  0%, 92%, 100% { transform: translate(-1.5px, 0); }
+  93% { transform: translate(-4px, -1px); }
+  94% { transform: translate(2px, 1px); }
+  95% { transform: translate(-3px, 0); }
+  96% { transform: translate(1px, -1px); }
+}
+@keyframes glitchBot {
+  0%, 92%, 100% { transform: translate(1.5px, 0); }
+  93% { transform: translate(4px, 1px); }
+  94% { transform: translate(-2px, -1px); }
+  95% { transform: translate(3px, 0); }
+  96% { transform: translate(-1px, 1px); }
+}
+
+/* Soft blinking cursor */
+.cursor::after {
+  content: "▌";
+  margin-left: 2px;
+  animation: blink 1.05s steps(2) infinite;
+  color: #6ee7b7;
+}
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* Number cards: heavier numerals from JetBrains Mono */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

@@ -25,21 +25,24 @@ type Phase = "capture" | "evaluating" | "results" | "thanks";
 
 const MODEL_ORDER: ModelKey[] = ["g31lite", "g3flash", "g25flash"];
 
-const MODEL_THEME: Record<ModelKey, { ring: string; bg: string; tag: string }> = {
+const MODEL_THEME: Record<ModelKey, { accent: string; border: string; tag: string; code: string }> = {
   g31lite: {
-    ring: "ring-violet-400/40",
-    bg: "bg-gradient-to-br from-violet-500/10 to-fuchsia-500/5",
-    tag: "text-violet-300",
+    accent: "text-violet-300",
+    border: "border-violet-400/30",
+    tag: "bg-violet-400/10 text-violet-200",
+    code: "0x01",
   },
   g3flash: {
-    ring: "ring-emerald-400/40",
-    bg: "bg-gradient-to-br from-emerald-500/10 to-teal-500/5",
-    tag: "text-emerald-300",
+    accent: "text-emerald-300",
+    border: "border-emerald-400/30",
+    tag: "bg-emerald-400/10 text-emerald-200",
+    code: "0x02",
   },
   g25flash: {
-    ring: "ring-sky-400/40",
-    bg: "bg-gradient-to-br from-sky-500/10 to-indigo-500/5",
-    tag: "text-sky-300",
+    accent: "text-sky-300",
+    border: "border-sky-400/30",
+    tag: "bg-sky-400/10 text-sky-200",
+    code: "0x03",
   },
 };
 
@@ -117,13 +120,18 @@ export default function Home() {
   }
 
   return (
-    <main className="flex-1 px-4 py-8 sm:py-12 max-w-5xl mx-auto w-full">
-      <header className="text-center mb-8 sm:mb-12">
-        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">
-          Face <span className="text-emerald-400">Jury</span>
+    <main className="flex-1 px-4 py-6 sm:py-10 max-w-5xl mx-auto w-full font-sans">
+      <header className="mb-8 sm:mb-12">
+        <div className="font-mono text-[10px] sm:text-xs text-emerald-400/80 flex items-center gap-2 mb-2">
+          <span>$ FACE_JURY.v2 // SESSION_</span>
+          <span className="cursor"></span>
+        </div>
+        <h1 className="font-mono font-bold tracking-tight leading-[0.95] text-[clamp(2.5rem,8vw,5rem)]">
+          <span className="text-neutral-100">FACE</span>{" "}
+          <span className="glitch" data-text="JURY">JURY</span>
         </h1>
-        <p className="text-neutral-400 mt-2 text-sm sm:text-base">
-          Three Gemini variants guess your age. You judge them back.
+        <p className="mt-3 text-sm sm:text-base text-neutral-400 max-w-xl leading-relaxed">
+          Three Gemini variants size you up. You decide who got closest to the truth.
         </p>
       </header>
 
@@ -131,7 +139,7 @@ export default function Home() {
         <>
           <Capture onCapture={handleCapture} />
           {evalError && (
-            <p className="mt-4 text-center text-red-400 text-sm">{evalError}</p>
+            <p className="mt-4 text-center font-mono text-red-400 text-sm">ERR: {evalError}</p>
           )}
         </>
       )}
@@ -142,24 +150,27 @@ export default function Home() {
           <img
             src={imageDataUrl}
             alt="Captured"
-            className="rounded-2xl max-w-xs border border-neutral-800 scale-x-[-1]"
+            className="max-w-xs border border-neutral-800 scale-x-[-1] grayscale-[0.2]"
           />
-          <div className="flex items-center gap-3 text-neutral-300">
-            <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-            <p>Three AIs are sizing you up…</p>
+          <div className="font-mono text-emerald-300 text-sm flex items-center gap-2">
+            <span className="inline-block w-2 h-2 bg-emerald-400 animate-pulse" />
+            <span>// EVALUATING_FACE</span>
+            <span className="cursor"></span>
           </div>
+          <p className="text-neutral-500 text-xs font-mono">three models thinking in parallel…</p>
         </div>
       )}
 
       {phase === "results" && evalData && imageDataUrl && (
         <div className="flex flex-col gap-8">
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imageDataUrl}
               alt="Captured"
-              className="rounded-2xl max-w-[200px] border border-neutral-800 scale-x-[-1]"
+              className="max-w-[180px] border border-emerald-400/30 scale-x-[-1]"
             />
+            <span className="font-mono text-[10px] text-neutral-500">// SUBJECT_FRAME</span>
           </div>
 
           <div className={`grid gap-4 ${Object.keys(evalData.results).length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -170,27 +181,33 @@ export default function Home() {
               return (
                 <div
                   key={key}
-                  className={`rounded-2xl p-5 ring-1 ${theme.ring} ${theme.bg} flex flex-col gap-3`}
+                  className={`relative border ${theme.border} bg-neutral-950/60 p-5 flex flex-col gap-4 backdrop-blur-sm`}
                 >
-                  <div className="flex items-baseline justify-between">
-                    <span className={`text-xs font-medium uppercase tracking-wider ${theme.tag}`}>
-                      {r.label}
-                    </span>
-                    <span className="text-xs text-neutral-500">{r.latencyMs}ms</span>
+                  {/* corner tick decoration */}
+                  <span className={`absolute -top-px -left-px w-3 h-3 border-t border-l ${theme.border}`} />
+                  <span className={`absolute -top-px -right-px w-3 h-3 border-t border-r ${theme.border}`} />
+                  <span className={`absolute -bottom-px -left-px w-3 h-3 border-b border-l ${theme.border}`} />
+                  <span className={`absolute -bottom-px -right-px w-3 h-3 border-b border-r ${theme.border}`} />
+
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em]">
+                    <span className={theme.accent}>{theme.code} · {r.label}</span>
+                    <span className="text-neutral-600 tabular">t={r.latencyMs}ms</span>
                   </div>
 
                   {r.error ? (
-                    <p className="text-red-400 text-sm">⚠ {r.error}</p>
+                    <p className="font-mono text-red-400 text-xs leading-relaxed break-words">
+                      ERR: {r.error.slice(0, 200)}
+                    </p>
                   ) : (
                     <>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-4xl font-bold">
-                          {r.age != null ? r.age : "—"}
+                        <span className="font-mono font-bold text-6xl tabular text-neutral-50 leading-none">
+                          {r.age != null ? r.age : "??"}
                         </span>
-                        <span className="text-sm text-neutral-400">years</span>
+                        <span className="font-mono text-xs text-neutral-500">years</span>
                         {r.confidence && (
-                          <span className="ml-auto text-xs text-neutral-500">
-                            {r.confidence} confidence
+                          <span className={`ml-auto font-mono text-[10px] uppercase ${theme.accent}`}>
+                            conf::{r.confidence}
                           </span>
                         )}
                       </div>
@@ -200,8 +217,10 @@ export default function Home() {
                     </>
                   )}
 
-                  <div className="mt-auto pt-2">
-                    <p className="text-xs text-neutral-500 mb-1">How accurate was this?</p>
+                  <div className="mt-auto pt-2 border-t border-neutral-800/80">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-neutral-500 mb-2">
+                      // accuracy_rating
+                    </p>
                     <StarRow
                       value={ratings[key]}
                       onChange={(v) => setRatings((p) => ({ ...p, [key]: v }))}
@@ -212,12 +231,19 @@ export default function Home() {
             })}
           </div>
 
-          <div className="rounded-2xl border border-neutral-800 p-5 flex flex-col gap-4 bg-neutral-900/40">
-            <h2 className="font-semibold text-lg">The truth, please</h2>
+          <div className="relative border border-emerald-400/30 bg-neutral-950/60 p-5 flex flex-col gap-5">
+            <span className="absolute -top-px -left-px w-3 h-3 border-t border-l border-emerald-400/40" />
+            <span className="absolute -top-px -right-px w-3 h-3 border-t border-r border-emerald-400/40" />
+            <span className="absolute -bottom-px -left-px w-3 h-3 border-b border-l border-emerald-400/40" />
+            <span className="absolute -bottom-px -right-px w-3 h-3 border-b border-r border-emerald-400/40" />
+
+            <h2 className="font-mono text-emerald-300 text-sm uppercase tracking-[0.15em]">
+              &gt; ground_truth.required
+            </h2>
             <div className="flex flex-col sm:flex-row gap-4">
-              <label className="flex flex-col gap-1 flex-1">
-                <span className="text-xs text-neutral-400 uppercase tracking-wider">
-                  Your real age
+              <label className="flex flex-col gap-1.5 flex-1">
+                <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-[0.15em]">
+                  your_real_age
                 </span>
                 <input
                   type="number"
@@ -225,21 +251,21 @@ export default function Home() {
                   max={130}
                   value={realAge}
                   onChange={(e) => setRealAge(e.target.value)}
-                  placeholder="—"
-                  className="bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+                  placeholder="??"
+                  className="font-mono tabular bg-neutral-950 border border-neutral-800 px-3 py-2.5 text-lg focus:outline-none focus:border-emerald-400/60 placeholder-neutral-700"
                 />
               </label>
             </div>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-neutral-400 uppercase tracking-wider">
-                Comment (optional)
+            <label className="flex flex-col gap-1.5">
+              <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-[0.15em]">
+                comment_optional
               </span>
               <textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Which model nailed it? Which one was wildly off?"
+                placeholder="> who nailed it? who whiffed?"
                 rows={3}
-                className="bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 resize-none"
+                className="font-mono bg-neutral-950 border border-neutral-800 px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400/60 placeholder-neutral-700 resize-none"
               />
             </label>
             <div className="flex gap-3 flex-wrap">
@@ -247,16 +273,16 @@ export default function Home() {
                 type="button"
                 onClick={submitRating}
                 disabled={submitting}
-                className="bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-medium px-5 py-2 rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                className="font-mono uppercase tracking-[0.15em] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold px-5 py-2.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                {submitting ? "Saving…" : "Submit verdict"}
+                {submitting ? "saving…" : "submit_verdict"}
               </button>
               <button
                 type="button"
                 onClick={reset}
-                className="border border-neutral-700 hover:bg-neutral-800 px-5 py-2 rounded-lg"
+                className="font-mono uppercase tracking-[0.15em] border border-neutral-700 hover:border-neutral-500 hover:text-neutral-100 text-neutral-400 px-5 py-2.5 text-xs transition-colors"
               >
-                Try again
+                try_again
               </button>
             </div>
           </div>
@@ -264,23 +290,29 @@ export default function Home() {
       )}
 
       {phase === "thanks" && (
-        <div className="flex flex-col items-center gap-4 py-10">
-          <h2 className="text-2xl font-semibold">Verdict recorded.</h2>
+        <div className="flex flex-col items-center gap-5 py-16">
+          <div className="font-mono text-emerald-300 text-xs uppercase tracking-[0.2em]">
+            &gt; verdict.recorded
+          </div>
+          <h2 className="font-mono text-3xl sm:text-4xl text-neutral-50 text-center">
+            <span className="glitch" data-text="THANK YOU">THANK YOU</span>
+          </h2>
           <p className="text-neutral-400 text-center max-w-md">
-            Thanks for judging the judges. Want another round?
+            Your judgment of the judges is logged. Another round?
           </p>
           <button
             type="button"
             onClick={reset}
-            className="bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-medium px-5 py-2 rounded-lg"
+            className="font-mono uppercase tracking-[0.15em] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold px-5 py-2.5 text-xs"
           >
-            Go again
+            go_again
           </button>
         </div>
       )}
 
-      <footer className="mt-16 text-center text-xs text-neutral-600">
-        Photos are not stored. Only the AI outputs and your ratings are saved.
+      <footer className="mt-16 pt-6 border-t border-neutral-900 font-mono text-[10px] text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+        <span>// photos discarded after eval. only ai outputs + ratings persist.</span>
+        <span>face_jury.v2 · {new Date().getFullYear()}</span>
       </footer>
     </main>
   );
@@ -288,14 +320,14 @@ export default function Home() {
 
 function StarRow({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
-    <div className="flex gap-1">
+    <div className="flex gap-1.5">
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
           type="button"
           onClick={() => onChange(n)}
           className={`text-2xl leading-none transition-colors ${
-            n <= value ? "text-amber-400" : "text-neutral-600 hover:text-neutral-400"
+            n <= value ? "text-amber-300" : "text-neutral-700 hover:text-neutral-500"
           }`}
           aria-label={`Rate ${n} stars`}
         >

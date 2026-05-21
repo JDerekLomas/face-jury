@@ -208,27 +208,33 @@ export default function Capture({ onCapture, disabled }: Props) {
   const statusLabel = (() => {
     switch (status) {
       case "idle":
-        return "Tap to start the camera";
+        return "> tap_to_start";
       case "loadingModels":
-        return "Loading face detector…";
+        return "> loading_detector";
       case "requestingCamera":
-        return "Requesting camera…";
+        return "> requesting_camera_access";
       case "scanning":
-        return "Looking for a face…";
+        return "> scanning_for_face";
       case "counting":
-        return countdown && countdown > 0 ? "Hold still…" : "Snap!";
+        return countdown && countdown > 0 ? "> hold_still" : "> snap";
       case "captured":
-        return "Got it!";
+        return "> frame_captured";
       case "error":
-        return errorMsg ?? "Something went wrong.";
+        return `ERR: ${errorMsg ?? "unknown"}`;
     }
   })();
 
   const showStart = status === "idle" || status === "error";
 
   return (
-    <div className="w-full flex flex-col items-center gap-4">
-      <div className="relative w-full max-w-xl aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-neutral-800 shadow-xl">
+    <div className="w-full flex flex-col items-center gap-3">
+      <div className="relative w-full max-w-xl aspect-[4/3] bg-black overflow-hidden border border-emerald-400/30">
+        {/* corner ticks */}
+        <span className="absolute -top-px -left-px w-3 h-3 border-t border-l border-emerald-400/60 z-10" />
+        <span className="absolute -top-px -right-px w-3 h-3 border-t border-r border-emerald-400/60 z-10" />
+        <span className="absolute -bottom-px -left-px w-3 h-3 border-b border-l border-emerald-400/60 z-10" />
+        <span className="absolute -bottom-px -right-px w-3 h-3 border-b border-r border-emerald-400/60 z-10" />
+
         <video
           ref={videoRef}
           playsInline
@@ -240,19 +246,27 @@ export default function Capture({ onCapture, disabled }: Props) {
           className="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"
         />
 
+        {/* top HUD overlay */}
+        {!showStart && (
+          <div className="absolute top-2 left-2 right-2 flex justify-between font-mono text-[10px] text-emerald-300/90 pointer-events-none z-10">
+            <span>// CAM_IN</span>
+            <span className="tabular">DETECT_v224</span>
+          </div>
+        )}
+
         {status === "counting" && countdown != null && countdown > 0 && (
           <div
             key={countdown}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center z-20"
           >
-            <span className="text-[12rem] sm:text-[16rem] leading-none font-bold text-white drop-shadow-[0_0_20px_rgba(0,0,0,0.8)] animate-[countdownPop_1s_ease-out_forwards]">
+            <span className="font-mono text-[10rem] sm:text-[14rem] leading-none font-bold text-emerald-300 drop-shadow-[0_0_30px_rgba(0,0,0,0.9)] animate-[countdownPop_1s_ease-out_forwards] tabular">
               {countdown}
             </span>
           </div>
         )}
 
         {flash && (
-          <div className="pointer-events-none absolute inset-0 bg-white animate-[flash_180ms_ease-out_forwards]" />
+          <div className="pointer-events-none absolute inset-0 bg-white animate-[flash_180ms_ease-out_forwards] z-30" />
         )}
 
         {showStart && (
@@ -260,21 +274,31 @@ export default function Capture({ onCapture, disabled }: Props) {
             type="button"
             onClick={start}
             disabled={disabled}
-            className="absolute inset-0 flex items-center justify-center bg-neutral-900/70 backdrop-blur text-white text-lg font-medium hover:bg-neutral-800/70 transition-colors disabled:opacity-50"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950/80 backdrop-blur-sm hover:bg-neutral-900/80 transition-colors disabled:opacity-50 z-20 group"
           >
-            {status === "error" ? "Try again" : "Start camera"}
+            <span className="font-mono text-[10px] text-emerald-300/80 uppercase tracking-[0.2em]">
+              {status === "error" ? "// retry" : "// initialize"}
+            </span>
+            <span className="font-mono text-2xl text-neutral-50 uppercase tracking-[0.1em] group-hover:text-emerald-300 transition-colors">
+              {status === "error" ? "try_again" : "start_camera"}
+            </span>
           </button>
         )}
       </div>
-      <p className="text-sm text-neutral-400 text-center min-h-[1.25rem]">{statusLabel}</p>
+      <p className="font-mono text-xs text-emerald-300/90 text-center min-h-[1rem] tracking-wider">
+        {statusLabel}
+        {(status === "scanning" || status === "loadingModels" || status === "requestingCamera") && (
+          <span className="cursor"></span>
+        )}
+      </p>
       <canvas ref={canvasRef} className="hidden" />
 
       <style jsx global>{`
         @keyframes countdownPop {
           0% { transform: scale(0.4); opacity: 0; }
-          25% { transform: scale(1.1); opacity: 1; }
+          25% { transform: scale(1.15); opacity: 1; }
           80% { transform: scale(1); opacity: 1; }
-          100% { transform: scale(0.85); opacity: 0; }
+          100% { transform: scale(0.9); opacity: 0; }
         }
         @keyframes flash {
           0% { opacity: 0.9; }
