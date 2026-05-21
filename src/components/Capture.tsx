@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type FaceApiModule = typeof import("face-api.js");
 
 const MODELS_URI = "https://justadudewhohacks.github.io/face-api.js/models";
-const STABLE_MS = 700;
+const COUNTDOWN_SECONDS = 3;
 const MIN_FACE_SIZE = 60;
 const TARGET_WIDTH = 720;
 const DETECTOR_INPUT_SIZE = 224;
@@ -15,7 +15,7 @@ type Status =
   | "requestingCamera"
   | "loadingModels"
   | "scanning"
-  | "locked"
+  | "counting"
   | "captured"
   | "error";
 
@@ -30,12 +30,13 @@ export default function Capture({ onCapture, disabled }: Props) {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const faceApiRef = useRef<FaceApiModule | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const lockStartRef = useRef<number | null>(null);
+  const countdownStartRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const capturedRef = useRef(false);
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [flash, setFlash] = useState(false);
 
   const stopStream = useCallback(() => {
     if (rafRef.current != null) {
@@ -64,11 +65,42 @@ export default function Capture({ onCapture, disabled }: Props) {
     return canvas.toDataURL("image/jpeg", 0.85);
   }, []);
 
+  const drawCorners = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    locked: boolean,
+  ) => {
+    const armLen = Math.max(16, Math.min(w, h) * 0.18);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = locked
+      ? "rgba(52, 211, 153, 1)" // emerald-400 when counting
+      : "rgba(255, 255, 255, 0.85)"; // white while scanning
+    ctx.lineCap = "round";
+
+    const corners: Array<[number, number, number, number, number, number]> = [
+      [x, y + armLen, x, y, x + armLen, y], // top-left
+      [x + w - armLen, y, x + w, y, x + w, y + armLen], // top-right
+      [x, y + h - armLen, x, y + h, x + armLen, y + h], // bottom-left
+      [x + w - armLen, y + h, x + w, y + h, x + w, y + h - armLen], // bottom-right
+    ];
+    for (const [x1, y1, x2, y2, x3, y3] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x3, y3);
+      ctx.stroke();
+    }
+  };
+
   const start = useCallback(async () => {
     setErrorMsg(null);
     capturedRef.current = false;
-    lockStartRef.current = null;
-    setProgress(0);
+    countdownStartRef.current = null;
+    setCountdown(null);
+    setFlash(false);
     setStatus("loadingModels");
 
     try {
@@ -124,33 +156,43 @@ export default function Capture({ onCapture, disabled }: Props) {
       if (overlay.width !== vw) overlay.width = vw;
       if (overlay.height !== vh) overlay.height = vh;
       const octx = overlay.getContext("2d");
+      const faceOk = detection && detection.box.width >= MIN_FACE_SIZE;
+
       if (octx) {
         octx.clearRect(0, 0, overlay.width, overlay.height);
         if (detection) {
           const { x, y, width, height } = detection.box;
-          octx.strokeStyle = "rgba(72, 207, 173, 0.9)";
-          octx.lineWidth = 4;
-          octx.strokeRect(x, y, width, height);
+          drawCorners(octx, x, y, width, height, Boolean(faceOk && countdownStartRef.current != null));
         }
       }
 
-      if (detection && detection.box.width >= MIN_FACE_SIZE) {
-        if (lockStartRef.current == null) lockStartRef.current = performance.now();
-        const elapsed = performance.now() - lockStartRef.current;
-        setProgress(Math.min(1, elapsed / STABLE_MS));
-        setStatus("locked");
-        if (elapsed >= STABLE_MS && !capturedRef.current) {
+      if (faceOk) {
+        if (countdownStartRef.current == null) {
+          countdownStartRef.current = performance.now();
+          setStatus("counting");
+        }
+        const elapsed = performance.now() - countdownStartRef.current;
+        const remaining = Math.max(0, COUNTDOWN_SECONDS - elapsed / 1000);
+        const display = remaining > 0 ? Math.ceil(remaining) : 0;
+        setCountdown(display);
+
+        if (elapsed >= COUNTDOWN_SECONDS * 1000 && !capturedRef.current) {
           capturedRef.current = true;
           const dataUrl = captureFrame();
-          stopStream();
+          setFlash(true);
           setStatus("captured");
-          if (dataUrl) onCapture(dataUrl);
+          setTimeout(() => {
+            stopStream();
+            if (dataUrl) onCapture(dataUrl);
+          }, 180);
           return;
         }
       } else {
-        lockStartRef.current = null;
-        setProgress(0);
-        setStatus("scanning");
+        if (countdownStartRef.current != null) {
+          countdownStartRef.current = null;
+          setCountdown(null);
+          setStatus("scanning");
+        }
       }
 
       rafRef.current = requestAnimationFrame(tick);
@@ -173,10 +215,10 @@ export default function Capture({ onCapture, disabled }: Props) {
         return "Requesting camera…";
       case "scanning":
         return "Looking for a face…";
-      case "locked":
-        return `Locked on — hold still (${Math.round(progress * 100)}%)`;
+      case "counting":
+        return countdown && countdown > 0 ? "Hold still…" : "Snap!";
       case "captured":
-        return "Captured!";
+        return "Got it!";
       case "error":
         return errorMsg ?? "Something went wrong.";
     }
@@ -197,6 +239,22 @@ export default function Capture({ onCapture, disabled }: Props) {
           ref={overlayRef}
           className="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"
         />
+
+        {status === "counting" && countdown != null && countdown > 0 && (
+          <div
+            key={countdown}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <span className="text-[12rem] sm:text-[16rem] leading-none font-bold text-white drop-shadow-[0_0_20px_rgba(0,0,0,0.8)] animate-[countdownPop_1s_ease-out_forwards]">
+              {countdown}
+            </span>
+          </div>
+        )}
+
+        {flash && (
+          <div className="pointer-events-none absolute inset-0 bg-white animate-[flash_180ms_ease-out_forwards]" />
+        )}
+
         {showStart && (
           <button
             type="button"
@@ -207,17 +265,22 @@ export default function Capture({ onCapture, disabled }: Props) {
             {status === "error" ? "Try again" : "Start camera"}
           </button>
         )}
-        {status === "locked" && (
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-700">
-            <div
-              className="h-full bg-emerald-400 transition-[width] duration-100"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
-          </div>
-        )}
       </div>
       <p className="text-sm text-neutral-400 text-center min-h-[1.25rem]">{statusLabel}</p>
       <canvas ref={canvasRef} className="hidden" />
+
+      <style jsx global>{`
+        @keyframes countdownPop {
+          0% { transform: scale(0.4); opacity: 0; }
+          25% { transform: scale(1.1); opacity: 1; }
+          80% { transform: scale(1); opacity: 1; }
+          100% { transform: scale(0.85); opacity: 0; }
+        }
+        @keyframes flash {
+          0% { opacity: 0.9; }
+          100% { opacity: 0; }
+        }
+      `}</style>
     </div>
   );
 }
