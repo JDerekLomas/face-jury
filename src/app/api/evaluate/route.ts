@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Image too large (max 8MB)" }, { status: 413 });
   }
 
-  const openaiEnabled = Boolean(process.env.OPENAI_API_KEY) && process.env.OPENAI_DISABLED !== "1";
+  const openaiEnabled = Boolean(process.env.OPENAI_API_KEY) && !process.env.OPENAI_DISABLED?.trim();
   const [claude, openai, gemini] = await Promise.all([
     evalClaude(base64, mediaType),
     openaiEnabled ? evalOpenAI(dataUrl) : Promise.resolve(null),
